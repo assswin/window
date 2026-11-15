@@ -22,7 +22,8 @@ import {
   hexToRgb,
   getWindowModelCategory,
   LSInteriorsExportOptions,
-  LS_SHEET_PAGE_SIZE
+  LS_SHEET_PAGE_SIZE,
+  parseCutDimensions
 } from '../utils/lsInteriorsSheetCanvas';
 
 export interface TestCaseResult {
@@ -3460,6 +3461,54 @@ export class GoldenTestSuite {
         pageSize: pageSizeValue,
         smallBatchPages: calculatedPagesForSmallBatch,
         largeBatchPages: calculatedPagesForLargeBatch
+      }
+    });
+
+    // 89. OUTPUT PDF & CANVAS ROW-WISE BIG TEXT WITH 2-LINE STACKED CUT DIMENSIONS
+    const outerCut = parseCutDimensions('1529 H × 1224 W');
+    const sashCut = parseCutDimensions('1435 H x 596 W');
+    const mullionCut = parseCutDimensions('1523 mm');
+    const interlockCut = parseCutDimensions('1430 mm');
+    const ventilatorCut = parseCutDimensions('-');
+    const emptyCut = parseCutDimensions('');
+
+    const passTest89 =
+      outerCut.h === '1529' &&
+      outerCut.w === '1224' &&
+      sashCut.h === '1435' &&
+      sashCut.w === '596' &&
+      mullionCut.h === '1523' &&
+      mullionCut.w === undefined &&
+      interlockCut.h === '1430' &&
+      interlockCut.w === undefined &&
+      ventilatorCut.h === '-' &&
+      ventilatorCut.w === undefined &&
+      emptyCut.h === '-';
+
+    results.push({
+      name: 'Output PDF & Canvas Row-Wise Big Font: 2-Line Stacked Cut Dimensions (13.0pt bold / 42px) with Height & Width Separation and Single-Dimension Cleaning',
+      category: 'Rule Combination',
+      passed: passTest89,
+      input: {
+        rawOuter: '1529 H × 1224 W',
+        rawSash: '1435 H x 596 W',
+        rawMullion: '1523 mm',
+        rawInterlock: '1430 mm',
+        rawVentilator: '-'
+      },
+      expected: {
+        outer: { h: '1529', w: '1224' },
+        sash: { h: '1435', w: '596' },
+        mullion: { h: '1523' },
+        interlock: { h: '1430' },
+        ventilator: { h: '-' }
+      },
+      actual: {
+        outer: outerCut,
+        sash: sashCut,
+        mullion: mullionCut,
+        interlock: interlockCut,
+        ventilator: ventilatorCut
       }
     });
 

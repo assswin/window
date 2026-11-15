@@ -847,6 +847,40 @@ export const cleanText = (str: string | number | undefined | null): string => {
     .trim();
 };
 
+export interface CutDimensionParts {
+  h: string;
+  w?: string;
+}
+
+/**
+ * Parses cut dimension text into separate Height and Width components.
+ * Examples:
+ *  - "1529 H × 1224 W" -> { h: "1529", w: "1224" }
+ *  - "1529 x 1224"     -> { h: "1529", w: "1224" }
+ *  - "1523 mm"         -> { h: "1523" }
+ *  - "1523"            -> { h: "1523" }
+ *  - "-"               -> { h: "-" }
+ */
+export const parseCutDimensions = (rawText: string | undefined | null): CutDimensionParts => {
+  if (!rawText) return { h: '-' };
+  const cleaned = cleanText(rawText).trim();
+  if (!cleaned || cleaned === '-' || cleaned.toUpperCase() === 'N/A') return { h: '-' };
+
+  // 2-dimension cuts: H and W (handles e.g. "1529 H × 1224 W", "1529 x 1224", "1529 × 1224", "1529*1224")
+  const match2D = cleaned.match(/^(\d+(?:\.\d+)?)\s*(?:H|h)?\s*(?:[xX*])\s*(\d+(?:\.\d+)?)\s*(?:W|w)?/);
+  if (match2D) {
+    return { h: match2D[1], w: match2D[2] };
+  }
+
+  // 1-dimension cuts: e.g. "1523 mm", "1523mm", "1523"
+  const match1D = cleaned.match(/^(\d+(?:\.\d+)?)(?:\s*mm)?/i);
+  if (match1D) {
+    return { h: match1D[1] };
+  }
+
+  return { h: cleaned };
+};
+
 /**
  * Formats cut dimensions for vector PDF cells cleanly (e.g. "1442 x 1149")
  * Removes redundant 'H' and 'W' labels because the sub-column header directly above already specifies "Height X Width",
@@ -1744,6 +1778,25 @@ export const renderLSInteriorsVectorPage = (
 
   const cellTextColorPdf: [number, number, number] = [15, 23, 42];
 
+  // Helper for drawing cut dimension blocks: splits "Height x Width" into 2 stacked lines
+  // so text never scales down horizontally and instead renders in massive ~13pt bold font
+  const drawCellCutBlock = (
+    rawText: string | null | undefined,
+    centerX: number,
+    centerY: number,
+    maxWidth: number,
+    color: [number, number, number],
+    isBold: boolean = true
+  ) => {
+    const cut = parseCutDimensions(rawText);
+    if (!cut.w || cut.h === '-') {
+      drawCellText(cut.h, centerX, centerY, 13.0, maxWidth, color, 'center', undefined, isBold);
+    } else {
+      drawCellText(cut.h, centerX, centerY - 3.4, 13.0, maxWidth, color, 'center', undefined, isBold);
+      drawCellText(cut.w, centerX, centerY + 3.4, 13.0, maxWidth, color, 'center', undefined, isBold);
+    }
+  };
+
   // 6. Data Rows (14 Rows) - Formed as Prominent Enclosed Boxes with Unique Model Background Colors
   for (let r = 0; r < numRows; r++) {
     const rowTopY = tableHeaderBottomY + r * rowH;
@@ -1763,9 +1816,9 @@ export const renderLSInteriorsVectorPage = (
     doc.setLineWidth(0.38);
     doc.line(marginX, rowBottomY, marginX + boxW, rowBottomY);
 
-    // Multiplier 'X' in Column 2 (Large & Bold)
+    // Multiplier 'X' in Column 2 (Large & Bold 16pt)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14.0);
+    doc.setFontSize(16.0);
     if (row) {
       doc.setTextColor(...cellTextColorPdf);
     } else {
@@ -1777,25 +1830,25 @@ export const renderLSInteriorsVectorPage = (
       for (let c = 0; c < cols.length; c++) {
         const col = cols[c];
         const centerX = colX[c] + col.width / 2;
-        // Safe inner boundary: guaranteed 1.2mm minimum margin from column lines
-        const availableW = Math.max(2.0, col.width - 2.4);
+        // Available width with clean 0.5mm margin on each side: maximizes readable font size
+        const availableW = Math.max(2.0, col.width - 1.0);
 
         switch (col.id) {
           case 'sino':
             if (row.siNo) {
-              drawCellText(row.siNo, centerX, centerY, 12.5, availableW, cellTextColorPdf, 'center', undefined, true);
+              drawCellText(row.siNo, centerX, centerY, 13.5, availableW, cellTextColorPdf, 'center', undefined, true);
             }
             break;
           case 'height':
             if (row.siteHeight) {
-              drawCellText(cleanText(row.siteHeight), centerX, centerY, 12.0, availableW, cellTextColorPdf, 'center', undefined, isFixed);
+              drawCellText(cleanText(row.siteHeight), centerX, centerY, 13.5, availableW, cellTextColorPdf, 'center', undefined, true);
             }
             break;
           case 'x':
             break;
           case 'width':
             if (row.siteWidth) {
-              drawCellText(cleanText(row.siteWidth), centerX, centerY, 12.0, availableW, cellTextColorPdf, 'center', undefined, isFixed);
+              drawCellText(cleanText(row.siteWidth), centerX, centerY, 13.5, availableW, cellTextColorPdf, 'center', undefined, true);
             }
             break;
           case 'model':
@@ -1811,7 +1864,7 @@ export const renderLSInteriorsVectorPage = (
                   '[OP/DOOR]',
                   centerX,
                   centerY - 3.2,
-                  10.5,
+                  11.5,
                   availableW,
                   modelColor,
                   'center',
@@ -1822,7 +1875,7 @@ export const renderLSInteriorsVectorPage = (
                   subText,
                   centerX,
                   centerY + 3.4,
-                  8.0,
+                  9.0,
                   availableW,
                   [15, 23, 42],
                   'center',
@@ -1834,12 +1887,12 @@ export const renderLSInteriorsVectorPage = (
                   cleanText(row.modelName),
                   centerX,
                   centerY,
-                  10.5,
+                  12.0,
                   availableW,
                   modelColor,
                   'center',
                   undefined,
-                  isFixed || isDoor
+                  true
                 );
               }
             }
@@ -1850,42 +1903,36 @@ export const renderLSInteriorsVectorPage = (
                 cleanText(row.materialMM),
                 centerX,
                 centerY,
-                11.5,
+                12.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'outerFrame':
             if (row.outerFrameMM) {
-              drawCellText(
-                formatCellCutText(row.outerFrameMM),
+              drawCellCutBlock(
+                row.outerFrameMM,
                 centerX,
                 centerY,
-                11.5,
                 availableW,
                 cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'sashCut':
             if (row.sashCutMM) {
-              drawCellText(
-                formatCellCutText(row.sashCutMM),
+              drawCellCutBlock(
+                row.sashCutMM,
                 centerX,
                 centerY,
-                11.5,
                 availableW,
                 cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -1895,12 +1942,12 @@ export const renderLSInteriorsVectorPage = (
                 row.sashHPcs,
                 centerX,
                 centerY,
-                11.5,
+                13.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -1910,27 +1957,24 @@ export const renderLSInteriorsVectorPage = (
                 row.sashWPcs,
                 centerX,
                 centerY,
-                11.5,
+                13.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'mullion':
             if (row.mullionMM) {
-              drawCellText(
-                formatCellCutText(row.mullionMM),
+              drawCellCutBlock(
+                row.mullionMM,
                 centerX,
                 centerY,
-                11.5,
                 availableW,
                 cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -1940,42 +1984,36 @@ export const renderLSInteriorsVectorPage = (
                 row.mullionPcs,
                 centerX,
                 centerY,
-                11.5,
+                13.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'interlock':
             if (row.interlockMM) {
-              drawCellText(
-                formatCellCutText(row.interlockMM),
+              drawCellCutBlock(
+                row.interlockMM,
                 centerX,
                 centerY,
-                11.5,
                 availableW,
                 cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'mirrorCut':
             if (row.mirrorCutMM) {
-              drawCellText(
-                formatCellCutText(row.mirrorCutMM),
+              drawCellCutBlock(
+                row.mirrorCutMM,
                 centerX,
                 centerY,
-                11.5,
                 availableW,
                 cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -1985,12 +2023,12 @@ export const renderLSInteriorsVectorPage = (
                 row.glassPcs,
                 centerX,
                 centerY,
-                11.5,
+                13.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2000,27 +2038,24 @@ export const renderLSInteriorsVectorPage = (
                 row.glassType,
                 centerX,
                 centerY,
-                11.0,
-                availableW,
-                cellTextColorPdf,
-                'center',
-                undefined,
-                isFixed
-              );
-            }
-            break;
-          case 'meshCut':
-            if (includeMesh && row.meshCutMM) {
-              drawCellText(
-                formatCellCutText(row.meshCutMM),
-                centerX,
-                centerY,
                 11.5,
                 availableW,
                 cellTextColorPdf,
                 'center',
                 undefined,
-                isFixed
+                true
+              );
+            }
+            break;
+          case 'meshCut':
+            if (includeMesh && row.meshCutMM) {
+              drawCellCutBlock(
+                row.meshCutMM,
+                centerX,
+                centerY,
+                availableW,
+                cellTextColorPdf,
+                true
               );
             }
             break;
@@ -2632,6 +2667,57 @@ export const generateLSInteriorsSheetCanvas = (
   // High-contrast, sharp dark charcoal ink for all cell data
   const cellTextColorCanvas = '#0f172a';
 
+  // Helper for drawing cut dimension blocks in 300 DPI canvas: 2 stacked lines (Top: Height, Bottom: Width)
+  const drawCanvasCellCutBlock = (
+    rawText: string | null | undefined,
+    centerX: number,
+    centerY: number,
+    maxWidth: number,
+    color: string,
+    isBold: boolean = true
+  ) => {
+    const cut = parseCutDimensions(rawText);
+    if (!cut.w || cut.h === '-') {
+      drawCanvasCellText(
+        cut.h,
+        centerX,
+        centerY,
+        42,
+        '"JetBrains Mono", monospace',
+        maxWidth,
+        color,
+        'center',
+        undefined,
+        isBold
+      );
+    } else {
+      drawCanvasCellText(
+        cut.h,
+        centerX,
+        centerY - 38,
+        42,
+        '"JetBrains Mono", monospace',
+        maxWidth,
+        color,
+        'center',
+        undefined,
+        isBold
+      );
+      drawCanvasCellText(
+        cut.w,
+        centerX,
+        centerY + 38,
+        42,
+        '"JetBrains Mono", monospace',
+        maxWidth,
+        color,
+        'center',
+        undefined,
+        isBold
+      );
+    }
+  };
+
   // Data Rows (14 Rows) - Formed as Prominent Enclosed Boxes with Unique Model Background Colors
   const startIdx = pageIndex * pageSize;
   const endIdx = startIdx + pageSize;
@@ -2662,9 +2748,9 @@ export const generateLSInteriorsSheetCanvas = (
     ctx.lineTo(marginX + boxW, rowBottomY);
     ctx.stroke();
 
-    // Column 2 ('X') centered - 48px Bold
+    // Column 2 ('X') centered - 52px Bold
     ctx.fillStyle = rowData ? cellTextColorCanvas : '#cbd5e1';
-    ctx.font = `${isFixed ? 'bold' : '600'} 48px "Plus Jakarta Sans", Arial, sans-serif`;
+    ctx.font = 'bold 52px "Plus Jakarta Sans", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('X', colX[2] + cols[2].width / 2, centerY);
@@ -2673,8 +2759,8 @@ export const generateLSInteriorsSheetCanvas = (
       for (let c = 0; c < cols.length; c++) {
         const col = cols[c];
         const centerX = colX[c] + col.width / 2;
-        // Strictly reserve 12px margin on left and right borders of cell
-        const availableW = Math.max(16, col.width - 24);
+        // Strictly reserve 8px margin on left and right borders of cell
+        const availableW = Math.max(16, col.width - 16);
 
         switch (col.id) {
           case 'sino':
@@ -2683,7 +2769,7 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.siNo,
                 centerX,
                 centerY,
-                42,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
@@ -2699,13 +2785,13 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.siteHeight,
                 centerX,
                 centerY,
-                40,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2718,13 +2804,13 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.siteWidth,
                 centerX,
                 centerY,
-                40,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2738,8 +2824,8 @@ export const generateLSInteriorsSheetCanvas = (
                 drawCanvasCellText(
                   '[OP/DOOR]',
                   centerX,
-                  centerY - 16,
-                  30,
+                  centerY - 20,
+                  34,
                   '"Plus Jakarta Sans", Arial, sans-serif',
                   availableW,
                   modelColorCanvas,
@@ -2750,8 +2836,8 @@ export const generateLSInteriorsSheetCanvas = (
                 drawCanvasCellText(
                   subText,
                   centerX,
-                  centerY + 18,
-                  22,
+                  centerY + 22,
+                  24,
                   '"Plus Jakarta Sans", Arial, sans-serif',
                   availableW,
                   '#0f172a',
@@ -2764,13 +2850,13 @@ export const generateLSInteriorsSheetCanvas = (
                   rowData.modelName,
                   centerX,
                   centerY,
-                  34,
+                  38,
                   '"Plus Jakarta Sans", Arial, sans-serif',
                   availableW,
                   modelColorCanvas,
                   'center',
                   undefined,
-                  isFixed || isDoor
+                  true
                 );
               }
             }
@@ -2781,45 +2867,37 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.materialMM,
                 centerX,
                 centerY,
-                36,
+                40,
                 '"Plus Jakarta Sans", Arial, sans-serif',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'outerFrame':
             if (rowData.outerFrameMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.outerFrameMM),
+              drawCanvasCellCutBlock(
+                rowData.outerFrameMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'sashCut':
             if (rowData.sashCutMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.sashCutMM),
+              drawCanvasCellCutBlock(
+                rowData.sashCutMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2829,13 +2907,13 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.sashHPcs,
                 centerX,
                 centerY,
-                36,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2845,13 +2923,13 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.sashWPcs,
                 centerX,
                 centerY,
-                36,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2861,29 +2939,25 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.sashPcs,
                 centerX,
                 centerY,
-                36,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'mullion':
             if (rowData.mullionMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.mullionMM),
+              drawCanvasCellCutBlock(
+                rowData.mullionMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2893,45 +2967,37 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.mullionPcs,
                 centerX,
                 centerY,
-                36,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'interlock':
             if (rowData.interlockMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.interlockMM),
+              drawCanvasCellCutBlock(
+                rowData.interlockMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'mirrorCut':
             if (rowData.mirrorCutMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.mirrorCutMM),
+              drawCanvasCellCutBlock(
+                rowData.mirrorCutMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2941,13 +3007,13 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.glassPcs,
                 centerX,
                 centerY,
-                36,
+                44,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -2957,29 +3023,25 @@ export const generateLSInteriorsSheetCanvas = (
                 rowData.glassType,
                 centerX,
                 centerY,
-                34,
+                36,
                 '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
                 'center',
                 undefined,
-                isFixed
+                true
               );
             }
             break;
           case 'meshCut':
             if (includeMesh && rowData.meshCutMM) {
-              drawCanvasCellText(
-                formatCanvasCellCutText(rowData.meshCutMM),
+              drawCanvasCellCutBlock(
+                rowData.meshCutMM,
                 centerX,
                 centerY,
-                38,
-                '"JetBrains Mono", monospace',
                 availableW,
                 cellTextColorCanvas,
-                'center',
-                undefined,
-                isFixed
+                true
               );
             }
             break;
@@ -3385,10 +3447,10 @@ export const renderGlassOrderVectorPage = (
 
         switch (col.id) {
           case 'sino':
-            drawCellText(cleanText(row.siNo), centerX, centerY, 12.5, availableW, cellTextColorPdf, 'center', undefined, true);
+            drawCellText(cleanText(row.siNo), centerX, centerY, 13.5, availableW, cellTextColorPdf, 'center', undefined, true);
             break;
           case 'window':
-            drawCellText(cleanText(row.windowLabel), centerX, centerY, 12.5, availableW, [29, 78, 216], 'center', undefined, true);
+            drawCellText(cleanText(row.windowLabel), centerX, centerY, 13.5, availableW, [29, 78, 216], 'center', undefined, true);
             break;
           case 'model':
             if (row.modelName) {
@@ -3396,40 +3458,40 @@ export const renderGlassOrderVectorPage = (
               const modelColor: [number, number, number] = isDoor ? [2, 132, 199] : cellTextColorPdf;
               if (row.modelName.includes('OP/DOOR') && (row.modelName.includes('WITH BOTTOM') || row.modelName.includes('WITHOUT BOTTOM'))) {
                 const subText = row.modelName.includes('WITHOUT') ? 'WITHOUT BOTTOM' : 'WITH BOTTOM';
-                drawCellText('[OP/DOOR]', centerX, centerY - 3.2, 10.5, availableW, modelColor, 'center', undefined, true);
-                drawCellText(subText, centerX, centerY + 3.4, 8.0, availableW, [15, 23, 42], 'center', undefined, true);
+                drawCellText('[OP/DOOR]', centerX, centerY - 3.2, 11.5, availableW, modelColor, 'center', undefined, true);
+                drawCellText(subText, centerX, centerY + 3.4, 9.0, availableW, [15, 23, 42], 'center', undefined, true);
               } else {
-                drawCellText(cleanText(row.modelName), centerX, centerY, 11.0, availableW, modelColor, 'center', undefined, isDoor);
+                drawCellText(cleanText(row.modelName), centerX, centerY, 12.0, availableW, modelColor, 'center', undefined, true);
               }
             }
             break;
           case 'siteSize':
-            drawCellText(`${cleanText(row.siteHeight)} × ${cleanText(row.siteWidth)}`, centerX, centerY, 11.5, availableW, cellTextColorPdf, 'center');
+            drawCellText(`${cleanText(row.siteHeight)} × ${cleanText(row.siteWidth)}`, centerX, centerY, 12.5, availableW, cellTextColorPdf, 'center', undefined, true);
             break;
           case 'glassCut':
             if (row.hasGlass) {
-              drawCellText(formatCellCutText(row.glassCutMM), centerX, centerY, 12.5, availableW, cellTextColorPdf, 'center', undefined, true);
+              drawCellText(formatCellCutText(row.glassCutMM), centerX, centerY, 13.5, availableW, cellTextColorPdf, 'center', undefined, true);
             } else {
-              drawCellText('-', centerX, centerY, 11.5, availableW, [148, 163, 184], 'center');
+              drawCellText('-', centerX, centerY, 13.0, availableW, [148, 163, 184], 'center', undefined, true);
             }
             break;
           case 'glassPcs':
             if (row.hasGlass) {
-              drawCellText(cleanText(row.glassPcs), centerX, centerY, 12.5, availableW, [29, 78, 216], 'center', undefined, true);
+              drawCellText(cleanText(row.glassPcs), centerX, centerY, 13.5, availableW, [29, 78, 216], 'center', undefined, true);
             } else {
-              drawCellText('-', centerX, centerY, 11.5, availableW, [148, 163, 184], 'center');
+              drawCellText('-', centerX, centerY, 13.0, availableW, [148, 163, 184], 'center', undefined, true);
             }
             break;
           case 'sqFt':
             if (row.hasGlass) {
-              drawCellText(cleanText(row.sqFtPerWindow), centerX, centerY, 11.5, availableW, cellTextColorPdf, 'center', undefined, true);
+              drawCellText(cleanText(row.sqFtPerWindow), centerX, centerY, 12.5, availableW, cellTextColorPdf, 'center', undefined, true);
             } else {
-              drawCellText('-', centerX, centerY, 11.5, availableW, [148, 163, 184], 'center');
+              drawCellText('-', centerX, centerY, 12.0, availableW, [148, 163, 184], 'center', undefined, true);
             }
             break;
           case 'glassType':
             if (row.glassType) {
-              drawCellText(cleanText(row.glassType), centerX, centerY, 11.0, availableW, cellTextColorPdf, 'center');
+              drawCellText(cleanText(row.glassType), centerX, centerY, 11.5, availableW, cellTextColorPdf, 'center', undefined, true);
             }
             break;
         }
@@ -3717,10 +3779,10 @@ export const generateGlassOrderSheetCanvas = (
 
         switch (col.id) {
           case 'sino':
-            drawCanvasCellText(cleanText(row.siNo), centerX, centerY, 42, availableW, cellTextColorCanvas, 'center', undefined, true);
+            drawCanvasCellText(cleanText(row.siNo), centerX, centerY, 44, availableW, cellTextColorCanvas, 'center', undefined, true);
             break;
           case 'window':
-            drawCanvasCellText(cleanText(row.windowLabel), centerX, centerY, 42, availableW, '#1d4ed8', 'center', undefined, true);
+            drawCanvasCellText(cleanText(row.windowLabel), centerX, centerY, 44, availableW, '#1d4ed8', 'center', undefined, true);
             break;
           case 'model':
             if (row.modelName) {
@@ -3728,40 +3790,40 @@ export const generateGlassOrderSheetCanvas = (
               const modelColor = isDoor ? '#0284c7' : cellTextColorCanvas;
               if (row.modelName.includes('OP/DOOR') && (row.modelName.includes('WITH BOTTOM') || row.modelName.includes('WITHOUT BOTTOM'))) {
                 const subText = row.modelName.includes('WITHOUT') ? 'WITHOUT BOTTOM' : 'WITH BOTTOM';
-                drawCanvasCellText('[OP/DOOR]', centerX, centerY - 16, 30, availableW, modelColor, 'center', undefined, true);
-                drawCanvasCellText(subText, centerX, centerY + 18, 22, availableW, '#0f172a', 'center', undefined, true);
+                drawCanvasCellText('[OP/DOOR]', centerX, centerY - 20, 34, availableW, modelColor, 'center', undefined, true);
+                drawCanvasCellText(subText, centerX, centerY + 22, 24, availableW, '#0f172a', 'center', undefined, true);
               } else {
-                drawCanvasCellText(cleanText(row.modelName), centerX, centerY, 34, availableW, modelColor, 'center', undefined, isDoor);
+                drawCanvasCellText(cleanText(row.modelName), centerX, centerY, 38, availableW, modelColor, 'center', undefined, true);
               }
             }
             break;
           case 'siteSize':
-            drawCanvasCellText(`${cleanText(row.siteHeight)} × ${cleanText(row.siteWidth)}`, centerX, centerY, 36, availableW, cellTextColorCanvas, 'center');
+            drawCanvasCellText(`${cleanText(row.siteHeight)} × ${cleanText(row.siteWidth)}`, centerX, centerY, 40, availableW, cellTextColorCanvas, 'center', undefined, true);
             break;
           case 'glassCut':
             if (row.hasGlass) {
-              drawCanvasCellText(formatCellCutText(row.glassCutMM), centerX, centerY, 40, availableW, cellTextColorCanvas, 'center', undefined, true);
+              drawCanvasCellText(formatCellCutText(row.glassCutMM), centerX, centerY, 44, availableW, cellTextColorCanvas, 'center', undefined, true);
             } else {
-              drawCanvasCellText('-', centerX, centerY, 36, availableW, '#94a3b8', 'center');
+              drawCanvasCellText('-', centerX, centerY, 40, availableW, '#94a3b8', 'center', undefined, true);
             }
             break;
           case 'glassPcs':
             if (row.hasGlass) {
-              drawCanvasCellText(cleanText(row.glassPcs), centerX, centerY, 40, availableW, '#1d4ed8', 'center', undefined, true);
+              drawCanvasCellText(cleanText(row.glassPcs), centerX, centerY, 44, availableW, '#1d4ed8', 'center', undefined, true);
             } else {
-              drawCanvasCellText('-', centerX, centerY, 36, availableW, '#94a3b8', 'center');
+              drawCanvasCellText('-', centerX, centerY, 40, availableW, '#94a3b8', 'center', undefined, true);
             }
             break;
           case 'sqFt':
             if (row.hasGlass) {
-              drawCanvasCellText(cleanText(row.sqFtPerWindow), centerX, centerY, 36, availableW, cellTextColorCanvas, 'center', undefined, true);
+              drawCanvasCellText(cleanText(row.sqFtPerWindow), centerX, centerY, 40, availableW, cellTextColorCanvas, 'center', undefined, true);
             } else {
-              drawCanvasCellText('-', centerX, centerY, 36, availableW, '#94a3b8', 'center');
+              drawCanvasCellText('-', centerX, centerY, 38, availableW, '#94a3b8', 'center', undefined, true);
             }
             break;
           case 'glassType':
             if (row.glassType) {
-              drawCanvasCellText(cleanText(row.glassType), centerX, centerY, 34, availableW, cellTextColorCanvas, 'center');
+              drawCanvasCellText(cleanText(row.glassType), centerX, centerY, 36, availableW, cellTextColorCanvas, 'center', undefined, true);
             }
             break;
         }
