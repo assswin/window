@@ -1265,7 +1265,7 @@ export const renderLSInteriorsVectorPage = (
   pageRows: LSFlattenedRow[],
   options: LSInteriorsExportOptions = {},
   pageIndex: number = 0,
-  totalPages: number = 2
+  totalPages: number = 1
 ): void => {
   const inkDark: [number, number, number] = [15, 41, 82]; // #0f2952 (deep navy)
   const inkGrid: [number, number, number] = [30, 58, 138]; // #1e3a8a
@@ -2227,7 +2227,7 @@ export const generateLSInteriorsSheetCanvas = (
     mullionDeductionMM: mullionDed
   };
   const flattenedRows = prepareLSRows(results, effectiveOptions);
-  const totalPages = Math.max(2, Math.ceil(flattenedRows.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(flattenedRows.length / pageSize));
 
   // Subtitle (Right - Bottom Line)
   ctx.font = 'bold 24px "Plus Jakarta Sans", Arial, sans-serif';
@@ -3118,7 +3118,7 @@ export const exportLSInteriorsToPDF = (
 
   const pageSize = 14;
   const flattened = prepareLSRows(results, effectiveOptions);
-  const totalPages = Math.max(2, Math.ceil(flattened.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(flattened.length / pageSize));
 
   for (let p = 0; p < totalPages; p++) {
     if (p > 0) {
@@ -3219,7 +3219,7 @@ export const renderGlassOrderVectorPage = (
   pageRows: LSGlassFlattenedRow[],
   options: LSInteriorsExportOptions = {},
   pageIndex: number = 0,
-  totalPages: number = 2,
+  totalPages: number = 1,
   allRows: LSGlassFlattenedRow[] = []
 ): void => {
   const inkDark: [number, number, number] = [15, 41, 82]; // #0f2952 (deep navy)
@@ -3316,7 +3316,7 @@ export const renderGlassOrderVectorPage = (
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.0);
   doc.setTextColor(...inkDark);
-  doc.text(`Date :  ${cleanText(dateStr)}`, marginX + boxW - 3, marginTop + 5.5, { align: 'right', baseline: 'middle' });
+  doc.text(`Date :  ${cleanText(dateStr)} (Pg ${pageIndex + 1}/${totalPages})`, marginX + boxW - 3, marginTop + 5.5, { align: 'right', baseline: 'middle' });
 
   doc.setFontSize(8.5);
   doc.setTextColor(29, 78, 216);
@@ -3537,7 +3537,7 @@ export const exportGlassOrderToPDF = (
 
   const pageSize = 14;
   const glassRows = prepareLSGlassRows(results, options);
-  const totalPages = Math.max(2, Math.ceil(glassRows.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(glassRows.length / pageSize));
 
   for (let p = 0; p < totalPages; p++) {
     if (p > 0) {
@@ -3609,7 +3609,7 @@ export const generateGlassOrderSheetCanvas = (
   const glassRows = prepareLSGlassRows(results, options);
   const grandTotalPcs = glassRows.reduce((sum, r) => sum + r.rawPcs, 0);
   const grandTotalSqFt = glassRows.reduce((sum, r) => sum + r.rawSqFt, 0);
-  const totalPages = Math.max(2, Math.ceil(glassRows.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(glassRows.length / pageSize));
 
   // Customer Name (Left - Top Line)
   ctx.font = 'bold 28px "Plus Jakarta Sans", Arial, sans-serif';

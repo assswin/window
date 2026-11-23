@@ -140,7 +140,7 @@ export const LSInteriorsExportModal: React.FC<LSInteriorsExportModalProps> = ({
     ? prepareLSGlassRows(results, { customerName, customerPhone, date, customModelColors }).length
     : prepareLSRows(results, effectiveFullOptions).length;
 
-  const totalPages = Math.max(2, Math.ceil(totalRowCount / LS_SHEET_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalRowCount / LS_SHEET_PAGE_SIZE));
 
   useEffect(() => {
     if (previewPage >= totalPages) {
