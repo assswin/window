@@ -237,12 +237,12 @@ export class WindowCalculationEngine {
 
     // 2. Unit conversion with customizable multiplier and offset
     // Rule: If added mm is not provided (undefined/null/NaN) or is a negative integer (< 0), initialize to 0
-    // User constraint: For ventilator, calculation is simple only inch to mm with NO ADDED MM (offset = 0)
+    // Ventilator (both normal and exhaust fan types) also adds the added mm (customOffsetMM)
     const factor = input.conversionFactor ?? 25.4;
     const rawOffset = (input.customOffsetMM === undefined || input.customOffsetMM === null || isNaN(input.customOffsetMM) || input.customOffsetMM < 0)
       ? 0
       : Math.round(input.customOffsetMM);
-    const offset = input.windowType === 'ventilator' ? 0 : rawOffset;
+    const offset = rawOffset;
     const weldingAllowance = input.weldingAllowanceMM ?? 0;
 
     let exactWidthMM: number;
@@ -334,20 +334,8 @@ export class WindowCalculationEngine {
         note: `uPVC outer height (MM to MM direct conversion${offset > 0 ? ` + ${offset}mm offset` : ''}).`
       };
     } else {
-      const wDetail = input.windowType === 'ventilator'
-        ? {
-            formula: `Width (inch) × ${factor} (No Added MM)`,
-            calculation: `${input.widthInch}" × ${factor} = ${convertedWidthMM} mm`,
-            note: 'uPVC ventilator outer width (Direct Inch → MM conversion with zero added margin).'
-          }
-        : this.getConversionStepDetails('Width', input.widthInch, factor, offset);
-      const hDetail = input.windowType === 'ventilator'
-        ? {
-            formula: `Height (inch) × ${factor} (No Added MM)`,
-            calculation: `${input.heightInch}" × ${factor} = ${convertedHeightMM} mm`,
-            note: 'uPVC ventilator outer height (Direct Inch → MM conversion with zero added margin).'
-          }
-        : this.getConversionStepDetails('Height', input.heightInch, factor, offset);
+      const wDetail = this.getConversionStepDetails('Width', input.widthInch, factor, offset);
+      const hDetail = this.getConversionStepDetails('Height', input.heightInch, factor, offset);
 
       widthStep = { label: 'Width Conversion (Inch → MM)', ...wDetail };
       heightStep = { label: 'Height Conversion (Inch → MM)', ...hDetail };
@@ -455,7 +443,9 @@ export class WindowCalculationEngine {
       panelWidthMM = 0;
       panelCount = 0;
       mirrorDeductionMM = 0;
-      formulaDesc = 'Ventilator: Direct Inch to MM Outer Frame | No Sash Shutter';
+      formulaDesc = offset > 0
+        ? `Ventilator: Outer Frame (+${offset}mm added) | No Sash Shutter`
+        : 'Ventilator: Outer Frame | No Sash Shutter';
       heightFormulaStr = '-';
       widthFormulaStr = '-';
       shutterType = 'Ventilator Outer Frame (No Sash)';

@@ -770,38 +770,53 @@ export class GoldenTestSuite {
       }
     });
 
-    // 30. VENTILATOR CALCULATION: DIRECT INCH TO MM, NO ADDED MM (even with customOffsetMM = 5)
-    const resVentilatorDirect = WindowCalculationEngine.calculate({
+    // 30. VENTILATOR CALCULATION: BOTH TYPES (NORMAL & FAN) ADD ADDED MM (customOffsetMM = 5)
+    const resVentilatorNormalOffset = WindowCalculationEngine.calculate({
       widthInch: 24,
       heightInch: 24,
       frameType: 'no-track',
       windowType: 'ventilator',
       ventilatorSubtype: 'normal',
-      customOffsetMM: 5, // Must be ignored for ventilator!
+      customOffsetMM: 5,
       unit: 'inch'
     });
 
-    const passVentilatorDirect =
-      resVentilatorDirect.convertedWidthMM === 610 &&
-      resVentilatorDirect.convertedHeightMM === 610 &&
-      resVentilatorDirect.frame.topBottomCutMM === 610 &&
-      resVentilatorDirect.frame.leftRightCutMM === 610 &&
-      resVentilatorDirect.panel.count === 0 &&
-      resVentilatorDirect.mirror.count === 0;
+    const resVentilatorFanOffset = WindowCalculationEngine.calculate({
+      widthInch: 24,
+      heightInch: 24,
+      frameType: 'no-track',
+      windowType: 'ventilator',
+      ventilatorSubtype: 'fan',
+      ventilatorFanSide: 'left',
+      customOffsetMM: 5,
+      unit: 'inch'
+    });
+
+    const passVentilatorAddedMM =
+      resVentilatorNormalOffset.convertedWidthMM === 615 &&
+      resVentilatorNormalOffset.convertedHeightMM === 615 &&
+      resVentilatorNormalOffset.frame.topBottomCutMM === 615 &&
+      resVentilatorNormalOffset.frame.leftRightCutMM === 615 &&
+      resVentilatorNormalOffset.panel.count === 0 &&
+      resVentilatorNormalOffset.mirror.count === 0 &&
+      resVentilatorFanOffset.convertedWidthMM === 615 &&
+      resVentilatorFanOffset.convertedHeightMM === 615 &&
+      resVentilatorFanOffset.frame.topBottomCutMM === 615 &&
+      resVentilatorFanOffset.frame.leftRightCutMM === 615 &&
+      resVentilatorFanOffset.panel.count === 0 &&
+      resVentilatorFanOffset.mirror.count === 0;
 
     results.push({
-      name: 'Ventilator: Direct Inch to MM with ZERO Added Margin (customOffsetMM=5 forced to 0)',
+      name: 'Ventilator: Both Types (Normal & Fan) Add Added MM (+5mm offset yields 615mm Outer Frame)',
       category: 'Handwritten Golden Case',
-      passed: passVentilatorDirect,
-      input: { widthInch: 24, heightInch: 24, windowType: 'ventilator', customOffsetMM: 5 },
-      expected: { convertedW: 610, convertedH: 610, frameTopBottom: 610, frameJambs: 610, panelCount: 0, glassCount: 0 },
+      passed: passVentilatorAddedMM,
+      input: { widthInch: 24, heightInch: 24, windowType: 'ventilator', customOffsetMM: 5, subtypes: ['normal', 'fan'] },
+      expected: { convertedW: 615, convertedH: 615, frameTopBottom: 615, frameJambs: 615, panelCount: 0, glassCount: 0 },
       actual: {
-        convertedW: resVentilatorDirect.convertedWidthMM,
-        convertedH: resVentilatorDirect.convertedHeightMM,
-        frameTopBottom: resVentilatorDirect.frame.topBottomCutMM,
-        frameJambs: resVentilatorDirect.frame.leftRightCutMM,
-        panelCount: resVentilatorDirect.panel.count,
-        glassCount: resVentilatorDirect.mirror.count
+        normalW: resVentilatorNormalOffset.convertedWidthMM,
+        normalH: resVentilatorNormalOffset.convertedHeightMM,
+        fanW: resVentilatorFanOffset.convertedWidthMM,
+        fanH: resVentilatorFanOffset.convertedHeightMM
       }
     });
 
@@ -812,6 +827,7 @@ export class GoldenTestSuite {
       frameType: 'no-track',
       windowType: 'ventilator',
       ventilatorSubtype: 'normal',
+      customOffsetMM: 0,
       unit: 'inch'
     });
     const modelVentNormal = getLSModelName(resVentNormal);
@@ -1069,7 +1085,7 @@ export class GoldenTestSuite {
       actual: { mm1200, mm1500_offset, widthMM: resMM.convertedWidthMM, heightMM: resMM.convertedHeightMM }
     });
 
-    // 44. CM VENTILATOR ZERO ADDED MARGIN (VENTILATOR NO OFFSET IN ALL UNITS)
+    // 44. CM VENTILATOR RESPECTS ADDED MM (OFFSET IN ALL UNITS)
     const resVentCM = WindowCalculationEngine.calculate({
       widthInch: 0,
       heightInch: 0,
@@ -1083,18 +1099,18 @@ export class GoldenTestSuite {
     });
 
     const passVentCM =
-      resVentCM.convertedWidthMM === 600 &&
-      resVentCM.convertedHeightMM === 600 &&
-      resVentCM.frame.topBottomCutMM === 600 &&
-      resVentCM.frame.leftRightCutMM === 600 &&
+      resVentCM.convertedWidthMM === 605 &&
+      resVentCM.convertedHeightMM === 605 &&
+      resVentCM.frame.topBottomCutMM === 605 &&
+      resVentCM.frame.leftRightCutMM === 605 &&
       resVentCM.panel.count === 0;
 
     results.push({
-      name: 'Ventilator in CM Mode: Exact 60cm × 10 = 600mm Outer Frame with ZERO Added Offset (Offset Forced to 0)',
+      name: 'Ventilator in CM Mode: 60cm × 10 = 600mm + 5mm offset = 605mm Outer Frame',
       category: 'Rule Combination',
       passed: passVentCM,
       input: { widthCm: 60, heightCm: 60, unit: 'cm', customOffsetMM: 5 },
-      expected: { widthMM: 600, heightMM: 600, frameTopBottom: 600, frameJambs: 600, panelCount: 0 },
+      expected: { widthMM: 605, heightMM: 605, frameTopBottom: 605, frameJambs: 605, panelCount: 0 },
       actual: {
         widthMM: resVentCM.convertedWidthMM,
         heightMM: resVentCM.convertedHeightMM,
@@ -3509,6 +3525,82 @@ export class GoldenTestSuite {
         mullion: mullionCut,
         interlock: interlockCut,
         ventilator: ventilatorCut
+      }
+    });
+
+    // 90. VENTILATOR ADDED MM IN BOTH TYPES (NORMAL & FAN) ACROSS ALL UNITS & LS INTERIORS ORDER SHEET
+    const ventNormalWithOffset = WindowCalculationEngine.calculate({
+      widthInch: 24,
+      heightInch: 24,
+      frameType: 'no-track',
+      windowType: 'ventilator',
+      ventilatorSubtype: 'normal',
+      customOffsetMM: 5,
+      unit: 'inch'
+    });
+
+    const ventFanLeftWithOffset = WindowCalculationEngine.calculate({
+      widthInch: 24,
+      heightInch: 24,
+      frameType: 'no-track',
+      windowType: 'ventilator',
+      ventilatorSubtype: 'fan',
+      ventilatorFanSide: 'left',
+      customOffsetMM: 5,
+      unit: 'inch'
+    });
+
+    const ventFanRightWithOffset = WindowCalculationEngine.calculate({
+      widthInch: 24,
+      heightInch: 24,
+      frameType: 'no-track',
+      windowType: 'ventilator',
+      ventilatorSubtype: 'fan',
+      ventilatorFanSide: 'right',
+      customOffsetMM: 8,
+      unit: 'inch'
+    });
+
+    const lsRowsVentWithOffset = prepareLSRows([ventNormalWithOffset, ventFanLeftWithOffset, ventFanRightWithOffset]);
+
+    const passTest90 =
+      ventNormalWithOffset.convertedWidthMM === 615 &&
+      ventNormalWithOffset.convertedHeightMM === 615 &&
+      ventNormalWithOffset.frame.topBottomCutMM === 615 &&
+      ventNormalWithOffset.frame.leftRightCutMM === 615 &&
+      ventFanLeftWithOffset.convertedWidthMM === 615 &&
+      ventFanLeftWithOffset.convertedHeightMM === 615 &&
+      ventFanLeftWithOffset.frame.topBottomCutMM === 615 &&
+      ventFanLeftWithOffset.frame.leftRightCutMM === 615 &&
+      ventFanRightWithOffset.convertedWidthMM === 618 &&
+      ventFanRightWithOffset.convertedHeightMM === 618 &&
+      ventFanRightWithOffset.frame.topBottomCutMM === 618 &&
+      ventFanRightWithOffset.frame.leftRightCutMM === 618 &&
+      lsRowsVentWithOffset[0].outerFrameMM === '615 H × 615 W' &&
+      lsRowsVentWithOffset[0].modelName === '[VENT]' &&
+      lsRowsVentWithOffset[1].outerFrameMM === '615 H × 615 W' &&
+      lsRowsVentWithOffset[1].modelName === '[VENT/FAN L]' &&
+      lsRowsVentWithOffset[2].outerFrameMM === '618 H × 618 W' &&
+      lsRowsVentWithOffset[2].modelName === '[VENT/FAN R]';
+
+    results.push({
+      name: 'Ventilator Added MM in Both Types (Normal & Fan): +5mm and custom offsets applied to converted and outer frame dimensions in all units',
+      category: 'Rule Combination',
+      passed: passTest90,
+      input: {
+        normalOffset: 5,
+        fanLeftOffset: 5,
+        fanRightOffset: 8
+      },
+      expected: {
+        normalFrame: '615 H × 615 W',
+        fanLeftFrame: '615 H × 615 W',
+        fanRightFrame: '618 H × 618 W'
+      },
+      actual: {
+        normalFrame: lsRowsVentWithOffset[0]?.outerFrameMM,
+        fanLeftFrame: lsRowsVentWithOffset[1]?.outerFrameMM,
+        fanRightFrame: lsRowsVentWithOffset[2]?.outerFrameMM
       }
     });
 

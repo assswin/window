@@ -375,7 +375,7 @@ export const WindowInputForm: React.FC<WindowInputFormProps> = ({
 
   const isVentilator = activeWin.windowType === 'ventilator';
   const addedMM = Math.max(0, globalSettings.customOffsetMM || 0);
-  const effectiveAddedMM = isVentilator ? 0 : addedMM;
+  const effectiveAddedMM = addedMM;
 
   const activeValW = activeUnit === 'cm'
     ? (activeWin.widthCm ?? Number((activeWin.widthInch * 2.54).toFixed(1)))
@@ -492,22 +492,16 @@ export const WindowInputForm: React.FC<WindowInputFormProps> = ({
         <div className="flex items-center justify-between text-xs border-b border-slate-800 pb-2">
           <span className="font-mono text-slate-200">
             {activeUnit === 'cm'
-              ? (isVentilator
-                  ? t('சூத்திரம்: செ.மீ × 10 = மிமீ (வென்டிலேட்டர்: கூடுதல் mm இல்லை)', 'Formula: CM × 10 = MM (Ventilator: No added mm)')
-                  : (addedMM > 0
-                      ? t(`சூத்திரம்: (செ.மீ × 10) + ${addedMM}mm`, `Formula: (CM × 10) + ${addedMM}mm`)
-                      : t('சூத்திரம்: செ.மீ × 10 = மிமீ', 'Formula: CM × 10 = MM')))
+              ? (addedMM > 0
+                  ? t(`சூத்திரம்: (செ.மீ × 10) + ${addedMM}mm`, `Formula: (CM × 10) + ${addedMM}mm`)
+                  : t('சூத்திரம்: செ.மீ × 10 = மிமீ', 'Formula: CM × 10 = MM'))
               : activeUnit === 'mm'
-                ? (isVentilator
-                    ? t('சூத்திரம்: நேரடி மிமீ (வென்டிலேட்டர்: கூடுதல் mm இல்லை)', 'Formula: Direct MM (Ventilator: No added mm)')
-                    : (addedMM > 0
-                        ? t(`சூத்திரம்: மிமீ + ${addedMM}mm`, `Formula: MM + ${addedMM}mm`)
-                        : t('சூத்திரம்: நேரடி மிமீ (mm to mm)', 'Formula: Direct MM (mm to mm)')))
-                : (isVentilator
-                    ? t(`சூத்திரம்: அங்குலம் × ${globalSettings.conversionFactor} (வென்டிலேட்டர்: கூடுதல் mm இல்லை)`, `Formula: Inch × ${globalSettings.conversionFactor} (Ventilator: No added mm)`)
-                    : (addedMM > 0
-                        ? t(`சூத்திரம்: (அங்குலம் × ${globalSettings.conversionFactor}) + ${addedMM}mm`, `Formula: (Inch × ${globalSettings.conversionFactor}) + ${addedMM}mm`)
-                        : t(`சூத்திரம்: அங்குலம் × ${globalSettings.conversionFactor}`, `Formula: Inch × ${globalSettings.conversionFactor}`)))}
+                ? (addedMM > 0
+                    ? t(`சூத்திரம்: மிமீ + ${addedMM}mm`, `Formula: MM + ${addedMM}mm`)
+                    : t('சூத்திரம்: நேரடி மிமீ (mm to mm)', 'Formula: Direct MM (mm to mm)'))
+                : (addedMM > 0
+                    ? t(`சூத்திரம்: (அங்குலம் × ${globalSettings.conversionFactor}) + ${addedMM}mm`, `Formula: (Inch × ${globalSettings.conversionFactor}) + ${addedMM}mm`)
+                    : t(`சூத்திரம்: அங்குலம் × ${globalSettings.conversionFactor}`, `Formula: Inch × ${globalSettings.conversionFactor}`))}
           </span>
           <span className="text-emerald-400 font-mono font-bold">
             uPVC {globalSettings.profileSeries}
@@ -642,7 +636,7 @@ export const WindowInputForm: React.FC<WindowInputFormProps> = ({
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 no-scrollbar touch-pan-x">
         {windows.map((win, idx) => {
           const isSelected = activeWindowIndex === idx;
-          const winOffset = win.windowType === 'ventilator' ? 0 : addedMM;
+          const winOffset = addedMM;
           const curValW = activeUnit === 'cm'
             ? (win.widthCm ?? Number((win.widthInch * 2.54).toFixed(1)))
             : activeUnit === 'mm'
@@ -1402,7 +1396,7 @@ export const WindowInputForm: React.FC<WindowInputFormProps> = ({
         /* ALL WINDOWS LIST VIEW */
         <div className="space-y-2">
           {windows.map((win, idx) => {
-            const winOffset = win.windowType === 'ventilator' ? 0 : addedMM;
+            const winOffset = addedMM;
             const curValW = activeUnit === 'cm'
               ? (win.widthCm ?? Number((win.widthInch * 2.54).toFixed(1)))
               : activeUnit === 'mm'

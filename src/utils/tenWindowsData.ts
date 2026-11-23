@@ -145,7 +145,7 @@ export const loadStored10Windows = (): WindowInput[] => {
             heightCm: w.heightCm ?? Number((hInch * 2.54).toFixed(1)),
             widthMM: w.widthMM ?? Math.round(wInch * 25.4),
             heightMM: w.heightMM ?? Math.round(hInch * 25.4),
-            customOffsetMM: w.windowType === 'ventilator' ? 0 : Math.max(0, w.customOffsetMM !== undefined ? Number(w.customOffsetMM) || 0 : 5),
+            customOffsetMM: Math.max(0, w.customOffsetMM !== undefined ? Number(w.customOffsetMM) || 0 : 5),
             weldingAllowanceMM: 0,
             reinforcementSteel: false,
             windowNumber: w.windowNumber,

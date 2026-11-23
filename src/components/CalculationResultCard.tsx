@@ -57,7 +57,8 @@ export const CalculationResultCard: React.FC<CalculationResultCardProps> = ({
   const getFormulaPillText = () => {
     if (input.windowType === 'ventilator') {
       const fanInfo = input.ventilatorSubtype === 'fan' ? `Fan (${input.ventilatorFanSide === 'right' ? 'Right' : 'Left'})` : 'Normal';
-      return `Ventilator / ${fanInfo} | Direct Inch -> MM (No Added MM)`;
+      const offsetStr = input.customOffsetMM && input.customOffsetMM > 0 ? ` (+${input.customOffsetMM}mm)` : '';
+      return `Ventilator / ${fanInfo} | Outer Frame${offsetStr}`;
     }
     if (input.windowType === 'sliding') {
       const is85mm = input.profileSeries === '85mm' || activeRule.profileDepthMM === 85;
@@ -541,7 +542,7 @@ export const CalculationResultCard: React.FC<CalculationResultCardProps> = ({
                     ? t(`வென்டிலேட்டர் மின்விசிறி (${input.ventilatorFanSide === 'right' ? 'வலது' : 'இடது'})`, `Ventilator Exhaust Fan (${input.ventilatorFanSide === 'right' ? 'Right' : 'Left'})`)
                     : t('வென்டிலேட்டர் (Ventilator Normal)', 'Ventilator (Normal Louvers)')}
                 </span>
-                <span className="text-slate-400">{t('வெளி பிரேம் மட்டும் (நேரடி அங்குலம் → MM, கூடுதல் mm இல்லை)', 'Outer frame only (Direct inches to mm, no added mm)')}</span>
+                <span className="text-slate-400">{t('வெளி பிரேம் மட்டும் (அங்குலம் → MM மாற்றம்)', 'Outer frame only (Inch → MM)')}</span>
               </div>
               <span className="text-emerald-400 font-bold text-xs bg-slate-900 px-2 py-1 rounded border border-slate-800">
                 {t('சஷ் ப்ரொஃபைல் இல்லை (-)', 'No Sash Profile (-)')}
