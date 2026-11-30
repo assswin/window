@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { WindowInput, CalculationResult } from './engine/types';
 import { WindowCalculationEngine } from './engine/calculator';
 import { Header } from './components/Header';
@@ -1065,6 +1066,7 @@ export const App: React.FC = () => {
           </div>
         </aside>
       )}
+      <Analytics />
     </div>
   );
 };
